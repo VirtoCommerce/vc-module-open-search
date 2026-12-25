@@ -369,12 +369,8 @@ public class OpenSearchRequestBuilder
                 Size = facetSize == null
                         ? null
                         : facetSize > 0 ? facetSize : int.MaxValue,
+                Include = GetTermsInclude(termAggregationRequest),
             };
-
-            if (termAggregationRequest.Values?.Any() == true)
-            {
-                termsAggregation.Include = new TermsInclude(termAggregationRequest.Values.Where(x => x != null).ToArray());
-            }
         }
 
         if (filter == null)
@@ -471,5 +467,12 @@ public class OpenSearchRequestBuilder
     private static bool HasOnlyNullValues(TermAggregationRequest request)
     {
         return request.Values?.Count > 0 && request.Values.All(x => x == null);
+    }
+
+    private static TermsInclude GetTermsInclude(TermAggregationRequest request)
+    {
+        return request.Values?.Count > 0
+            ? new TermsInclude(request.Values.Where(x => x != null).ToArray())
+            : null;
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -122,12 +123,12 @@ namespace VirtoCommerce.OpenSearch.Tests
             // Arrange
             var termFilter = new TermFilter
             {
-                Values = new string[0],
+                Values = Array.Empty<string>(),
                 FieldName = _fixture.Create<string>()
             };
             var idsFilter = new IdsFilter
             {
-                Values = new string[0]
+                Values = Array.Empty<string>()
             };
 
             // Act
