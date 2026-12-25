@@ -173,8 +173,50 @@ namespace VirtoCommerce.OpenSearch.Tests
             using var result = BuildRequestBody(new SearchRequest { Aggregations = new List<AggregationRequest> { aggregation } });
 
             // Assert
-            // An empty "include" returns every bucket.
+            // On a numeric, date or boolean field an empty "include" returns every bucket.
             result.RootElement.TryGetProperty("aggs", out _).Should().BeFalse();
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public void CreateRangeFilter_NoBounds_ShouldBeSent(string bound)
+        {
+            // Arrange
+            var fieldName = _fixture.Create<string>();
+
+            var rangeFilter = new RangeFilter
+            {
+                Values = new[] { new RangeFilterValue { Lower = bound, Upper = bound } },
+                FieldName = fieldName
+            };
+
+            // Act
+            using var result = BuildRequestBody(new SearchRequest { Filter = rangeFilter });
+
+            // Assert
+            var range = result.RootElement.GetProperty("post_filter").GetProperty("range").GetProperty(fieldName);
+            range.EnumerateObject().Should().BeEmpty();
+        }
+
+        [Fact]
+        public void CreateWildcardTermFilter_EmptyValue_ShouldBeSent()
+        {
+            // Arrange
+            var fieldName = _fixture.Create<string>();
+
+            var wildcardFilter = new WildCardTermFilter
+            {
+                Value = "",
+                FieldName = fieldName
+            };
+
+            // Act
+            using var result = BuildRequestBody(new SearchRequest { Filter = wildcardFilter });
+
+            // Assert
+            var wildcard = result.RootElement.GetProperty("post_filter").GetProperty("wildcard").GetProperty(fieldName);
+            wildcard.GetProperty("value").GetString().Should().Be("");
         }
 
         private JsonDocument BuildRequestBody(SearchRequest request)

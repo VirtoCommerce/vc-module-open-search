@@ -7,6 +7,7 @@ using VirtoCommerce.SearchModule.Core.Model;
 using SearchRequest = VirtoCommerce.SearchModule.Core.Model.SearchRequest;
 
 namespace VirtoCommerce.OpenSearch.Data;
+
 public static class OpenSearchResponseBuilder
 {
     public static SearchResponse ToSearchResponse(this ISearchResponse<SearchDocument> response, SearchRequest request)
@@ -17,8 +18,9 @@ public static class OpenSearchResponseBuilder
         {
             result.TotalCount = response.Total;
             result.Documents = response.Hits.Select(ToSearchDocument).ToArray();
-            result.Aggregations = GetAggregations(response.Aggregations, request);
         }
+
+        result.Aggregations = GetAggregations(response.Aggregations, request);
 
         return result;
     }

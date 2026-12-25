@@ -158,7 +158,7 @@ public class OpenSearchRequestBuilder
                 result = CreateOrFilter(orFilter, availableFields);
                 break;
 
-            case WildCardTermFilter wildcardTermFilter:
+            case WildCardTermFilter { Value: not null } wildcardTermFilter:
                 result = CreateWildcardTermFilter(wildcardTermFilter);
                 break;
         }
@@ -183,7 +183,8 @@ public class OpenSearchRequestBuilder
         return new WildcardQuery
         {
             Field = OpenSearchHelper.ToOpenSearchFieldName(wildcardTermFilter.FieldName),
-            Value = wildcardTermFilter.Value
+            Value = wildcardTermFilter.Value,
+            IsVerbatim = true,
         };
     }
 
@@ -277,14 +278,15 @@ public class OpenSearchRequestBuilder
 
     protected virtual TermRangeQuery CreateTermRangeQuery(string fieldName, RangeFilterValue value)
     {
-        var lower = string.IsNullOrEmpty(value.Lower) ? null : value.Lower;
-        var upper = string.IsNullOrEmpty(value.Upper) ? null : value.Upper;
-        return CreateTermRangeQuery(fieldName, lower, upper, value.IncludeLower, value.IncludeUpper);
+        return CreateTermRangeQuery(fieldName, value.Lower, value.Upper, value.IncludeLower, value.IncludeUpper);
     }
 
     protected virtual TermRangeQuery CreateTermRangeQuery(string fieldName, string lower, string upper, bool includeLower, bool includeUpper)
     {
-        var termRangeQuery = new TermRangeQuery { Field = fieldName };
+        lower = string.IsNullOrEmpty(lower) ? null : lower;
+        upper = string.IsNullOrEmpty(upper) ? null : upper;
+
+        var termRangeQuery = new TermRangeQuery { Field = fieldName, IsVerbatim = true };
 
         if (includeLower)
         {
