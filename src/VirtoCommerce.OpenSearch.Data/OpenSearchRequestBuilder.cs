@@ -130,12 +130,12 @@ public class OpenSearchRequestBuilder
 
         switch (filter)
         {
-            case IdsFilter idsFilter:
-                result = CreateIdsFilter(idsFilter);
+            case IdsFilter { Values.Count: > 0 } idsFilter:
+                result = CreateIdsFilter(RemoveNullValues(idsFilter));
                 break;
 
-            case TermFilter termFilter:
-                result = CreateTermFilter(termFilter, availableFields);
+            case TermFilter { Values.Count: > 0 } termFilter:
+                result = CreateTermFilter(RemoveNullValues(termFilter), availableFields);
                 break;
 
             case RangeFilter rangeFilter:
@@ -158,7 +158,7 @@ public class OpenSearchRequestBuilder
                 result = CreateOrFilter(orFilter, availableFields);
                 break;
 
-            case WildCardTermFilter wildcardTermFilter:
+            case WildCardTermFilter { Value: not null } wildcardTermFilter:
                 result = CreateWildcardTermFilter(wildcardTermFilter);
                 break;
         }
@@ -172,7 +172,7 @@ public class OpenSearchRequestBuilder
 
         if (idsFilter?.Values != null)
         {
-            result = new IdsQuery { Values = idsFilter.Values.Select(id => new Id(id)) };
+            result = new IdsQuery { Values = idsFilter.Values.Select(id => new Id(id)), IsVerbatim = true };
         }
 
         return result;
@@ -183,7 +183,8 @@ public class OpenSearchRequestBuilder
         return new WildcardQuery
         {
             Field = OpenSearchHelper.ToOpenSearchFieldName(wildcardTermFilter.FieldName),
-            Value = wildcardTermFilter.Value
+            Value = wildcardTermFilter.Value,
+            IsVerbatim = true,
         };
     }
 
@@ -205,7 +206,8 @@ public class OpenSearchRequestBuilder
         return new TermsQuery
         {
             Field = OpenSearchHelper.ToOpenSearchFieldName(termFilter.FieldName),
-            Terms = termValues
+            Terms = termValues,
+            IsVerbatim = true,
         };
     }
 
@@ -276,14 +278,15 @@ public class OpenSearchRequestBuilder
 
     protected virtual TermRangeQuery CreateTermRangeQuery(string fieldName, RangeFilterValue value)
     {
-        var lower = string.IsNullOrEmpty(value.Lower) ? null : value.Lower;
-        var upper = string.IsNullOrEmpty(value.Upper) ? null : value.Upper;
-        return CreateTermRangeQuery(fieldName, lower, upper, value.IncludeLower, value.IncludeUpper);
+        return CreateTermRangeQuery(fieldName, value.Lower, value.Upper, value.IncludeLower, value.IncludeUpper);
     }
 
     protected virtual TermRangeQuery CreateTermRangeQuery(string fieldName, string lower, string upper, bool includeLower, bool includeUpper)
     {
-        var termRangeQuery = new TermRangeQuery { Field = fieldName };
+        lower = string.IsNullOrEmpty(lower) ? null : lower;
+        upper = string.IsNullOrEmpty(upper) ? null : upper;
+
+        var termRangeQuery = new TermRangeQuery { Field = fieldName, IsVerbatim = true };
 
         if (includeLower)
         {
@@ -355,18 +358,19 @@ public class OpenSearchRequestBuilder
 
         if (!string.IsNullOrEmpty(field))
         {
+            if (HasOnlyNullValues(termAggregationRequest))
+            {
+                return;
+            }
+
             termsAggregation = new TermsAggregation(aggregationId)
             {
                 Field = field,
                 Size = facetSize == null
                         ? null
                         : facetSize > 0 ? facetSize : int.MaxValue,
+                Include = GetTermsInclude(termAggregationRequest),
             };
-
-            if (termAggregationRequest.Values?.Any() == true)
-            {
-                termsAggregation.Include = new TermsInclude(termAggregationRequest.Values);
-            }
         }
 
         if (filter == null)
@@ -432,5 +436,43 @@ public class OpenSearchRequestBuilder
         };
 
         container.Add(statsAggregationId, statsAggregation);
+    }
+
+    private static TermFilter RemoveNullValues(TermFilter filter)
+    {
+        if (!filter.Values.Contains(null))
+        {
+            return filter;
+        }
+
+        var result = filter.CloneTyped();
+        result.Values = filter.Values.Where(x => x != null).ToList();
+
+        return result;
+    }
+
+    private static IdsFilter RemoveNullValues(IdsFilter filter)
+    {
+        if (!filter.Values.Contains(null))
+        {
+            return filter;
+        }
+
+        var result = filter.CloneTyped();
+        result.Values = filter.Values.Where(x => x != null).ToList();
+
+        return result;
+    }
+
+    private static bool HasOnlyNullValues(TermAggregationRequest request)
+    {
+        return request.Values?.Count > 0 && request.Values.All(x => x == null);
+    }
+
+    private static TermsInclude GetTermsInclude(TermAggregationRequest request)
+    {
+        return request.Values?.Count > 0
+            ? new TermsInclude(request.Values.Where(x => x != null).ToArray())
+            : null;
     }
 }
